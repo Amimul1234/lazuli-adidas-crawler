@@ -40,7 +40,7 @@ page (`__NEXT_DATA__`, the size-chart data block). Nothing is read from visible 
 | Test field | Source (per product) | Spreadsheet |
 |---|---|---|
 | Breadcrumb | `__NEXT_DATA__` → `/api/products/<ID>` `breadcrumb_list` | Products.breadcrumb |
-| Category | `/gw/prd/details/<ID>/detail` `subtitle` (e.g. "メンズ オリジナルス") | Products.category |
+| Category | `/gw/prd/details/<ID>/detail` `subtitle`, the label shown above the product name (e.g. "メンズ パフォーマンス", "オリジナルス") | Products.category |
 | Product name, price | `/api/products/<ID>` `name`, `pricing_information` | Products.product_name, price_jpy, standard_price_jpy, on_sale |
 | Image URLs | `/api/products/<ID>` `view_list` (gallery order) | Images, Products.main_image_url |
 | Available sizes | `/api/products/<ID>/availability` (stock status per size) | Products.available_sizes / all_sizes, Stock |
@@ -53,7 +53,7 @@ page (`__NEXT_DATA__`, the size-chart data block). Nothing is read from visible 
 | Rating, number of reviews, recommended rate | The two rating summaries in the page's `__NEXT_DATA__` (`/api/ratings` for the Japanese `ja*` and global `en*` review feeds), combined the way the page combines them (see below) | Products.rating, review_count, recommended_pct; per feed: rating_ja, review_count_ja, rating_global, review_count_global |
 | Each review (date, rating, title, text, reviewer ID) | `/api/models/<model>/reviews` (Japanese feed `ja*` and global `en*` feed) | Reviews |
 | Review rating per item (fit, length, quality, comfort) | `secondaryRatings` of the same summaries. The aspect the API calls `Comfort` is shown on adidas.jp as **幅 (狭い ←→ 広い)**, i.e. width, so `comfort_rating` keeps the API name but measures width. | Products.fit/length/quality/comfort_rating, ReviewAspects (page values and per feed, with the Japanese label and scale labels) |
-| KWs | `attribute_list` facets: brand, category, productType, sport, functions, fit, material … | Products.keywords (comma-separated, one column) |
+| KWs | `attribute_list` facets: brand, category, productType, sport, functions, fit, material …. The redesigned page no longer shows the tag cloud from the test's screenshot. Those tags linked to `/item/?category=…&group=…&type=…&sport=…&collection=…`, which are these same product attributes. | Products.keywords (comma-separated, one column) |
 
 **How the page combines ratings.** The product page shows Japanese and global reviews
 together. I read the rule in the page's own JavaScript (`ratingsReviews` selectors and
