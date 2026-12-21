@@ -7,23 +7,27 @@ data was checked.
 
 * `shop.adidas.jp` now redirects (301) to `www.adidas.jp`. Product pages look like
   `https://www.adidas.jp/<name>/<ID>.html`.
-* `www.adidas.jp` only serves Japanese connections. Everything else gets a 403, whatever
-  the client: I tried a connection in Bangladesh, a VPS in India, curl, a headless browser
-  and a normal Chrome.
+* `www.adidas.jp` is behind Akamai's bot protection, which refuses automated clients with a
+  403. I tested this through a VPN on a Japanese home connection (exit IP in Japan,
+  confirmed by Cloudflare) on 22 Dec 2026:
 
-So the crawler has two ways in (`internal/direct`, `internal/firecrawl`):
+  | Client, from a Japanese home IP | Result |
+  |---|---|
+  | Go `net/http`, curl | 403 |
+  | Go client that mimics Chrome's TLS handshake | 403 (Akamai "CPR 403") |
+  | Headless Chrome driven from Go | 403 (Akamai "CPR 403") |
+  | Visible Chrome driven from Go (automated) | 403 (Akamai "CPR 403") |
+  | A person's normal browser | 200, product page and every JSON call |
 
-* **Direct** (default): plain HTTP, the same requests a browser makes. It loads the
-  product page, then the JSON calls the page makes (stock, details, reviews, coordinated
-  items). This needs a Japanese network.
-* **Firecrawl**: a real browser on a Japanese IP ([firecrawl.dev](https://firecrawl.dev)).
-  It records the same JSON calls while the page loads. This works from anywhere.
+  From outside Japan, everything gets a 403.
 
-`go run ./cmd/crawl` tries direct first. If adidas.jp blocks it (403, or its bot challenge
-`{"cpr_chlge":"true"}`) and `FIRECRAWL_API_KEY` is set, it switches to Firecrawl. If not,
-it stops and says why. Use `-via direct` or `-via firecrawl` to force one.
+So the crawler loads pages through **Firecrawl** ([firecrawl.dev](https://firecrawl.dev)), a
+real browser on a Japanese IP (`internal/firecrawl`). For a product page it records the
+JSON calls the page makes while it loads (stock, details, reviews, coordinated items), using
+Firecrawl's `network` format. Getting past the bot check any other way would mean
+disguising the crawler as a person, which I didn't want to do.
 
-Both ways feed the same parser (`internal/extract`). Every value comes from the JSON the
+The parser (`internal/extract`) reads only that data. Every value comes from the JSON the
 site itself uses to draw the page: the data embedded in the HTML (`__NEXT_DATA__`, the
 size-chart block) or the API answers. Nothing is scraped from the visible layout.
 
@@ -90,14 +94,11 @@ assistant tools, using the same URLs and settings `internal/firecrawl` builds (p
 `cmd/tools/pending`). I saved them with `cmd/tools/ingest`, which uses the same parser as
 the crawler.
 
-What I could not run live:
-
-* **Direct mode:** I couldn't run it from Japan. `cmd/crawl/main_test.go` runs the whole
-  crawl against a local copy of adidas.jp built from two saved products, and the saved
-  data comes out identical. It also checks that a blocked connection stops cleanly and
-  that the switch to Firecrawl works. Run live from here, it gets the 403 and stops with
-  the message, as intended.
-* **The crawler's Firecrawl client** has not run with an API key.
+What I could not run live: the crawler's Firecrawl client has not run with an API key. It
+sends the same requests that fetched this dataset. `cmd/crawl/main_test.go` runs the whole
+crawl on two saved products, with pages in the same shape Firecrawl returns them, and the
+saved data comes out identical. It also checks that an incomplete page is retried and
+never saved.
 
 Some details of the fetch:
 
@@ -112,8 +113,8 @@ Some details of the fetch:
 
 ## 5. Checks
 
-* `go test ./...`: parsing rules, the rating rule, and the end-to-end crawl against the
-  local copy of the site.
+* `go test ./...`: the parsing rules, the rating rule, and the whole crawl on two saved
+  products.
 * `go run ./cmd/tools/verify`: 0 errors. It checks:
   * 200–300 products, no duplicates, all from the listing;
   * every product has its name, price, images, stock, details and reviews;
@@ -128,13 +129,12 @@ Some details of the fetch:
 ## 6. Layout
 
 ```
-cmd/crawl             the crawler (direct, or Firecrawl when blocked)
+cmd/crawl             the crawler
 cmd/buildsheet        data/ -> output/adidas_mens_products.xlsx
 cmd/tools/verify      consistency checks on data/ and the sheet
 cmd/tools/spotcheck   compare the sheet with saved live pages
 cmd/tools/ingest      save Firecrawl responses fetched another way
 cmd/tools/pending     list what is still to fetch
-internal/direct       plain HTTP client for adidas.jp
 internal/firecrawl    Firecrawl client
 internal/extract      page -> data (the parsing rules)
 internal/site         adidas.jp addresses

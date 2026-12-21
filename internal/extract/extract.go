@@ -388,20 +388,3 @@ func ProductIDFromURL(u string) string {
 	}
 	return ""
 }
-
-// ModelNumber reads the model number (used by the reviews API) from a product
-// page's __NEXT_DATA__.
-func ModelNumber(html, productID string) string {
-	product, _, ok := pdpQueries(html, productID)
-	if !ok {
-		return ""
-	}
-	var p struct {
-		ModelNumber string `json:"model_number"`
-	}
-	_ = json.Unmarshal(product, &p)
-	return p.ModelNumber
-}
-
-// IsChallenge reports whether a body is Akamai's bot challenge.
-func IsChallenge(body string) bool { return isChallenge([]byte(body)) }

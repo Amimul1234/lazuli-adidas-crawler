@@ -32,15 +32,3 @@ func ListingGlob() string { return "*://www.adidas.jp" + esc("/メンズ-") + "*
 func SizeChartURL(base, chartID, id string) string {
 	return fmt.Sprintf("%s/size-chart/%s?locale=ja_JP&productId=%s", base, chartID, id)
 }
-
-// ProductAPIs are the JSON calls a product page makes after it loads.
-func ProductAPIs(base, id, model string) []string {
-	reviews := base + "/api/models/" + model + "/reviews?limit=7&offset=0&sort=newest&ratings=&includeLocales=%s&bazaarVoiceLocale=ja_JP"
-	return []string{
-		base + "/api/products/" + id + "/availability",
-		base + "/gw/prd/details/" + id + "/detail",
-		fmt.Sprintf(reviews, "ja*"),
-		fmt.Sprintf(reviews, "en*"),
-		base + "/gw/prd/recommendations/products/" + id + "/ctl,ymal?product_limit_min=2&product_limit_max=52",
-	}
-}

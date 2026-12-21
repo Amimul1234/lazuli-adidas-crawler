@@ -7,23 +7,22 @@ men's section (wear) of adidas Japan and writes every requested field to a sprea
 
 ## Run it
 
-Needs Go 1.24 or newer.
+Needs Go 1.24 or newer and a [Firecrawl](https://www.firecrawl.dev) API key.
 
 ```bash
+export FIRECRAWL_API_KEY=fc-...
 go run ./cmd/crawl         # fetch 260 products into data/
 go run ./cmd/buildsheet    # write output/adidas_mens_products.xlsx
 ```
 
-The crawled data is already in `data/`, so `buildsheet` works straight away. The crawl
-skips anything already saved, so delete `data/` to start fresh.
+The crawled data is already in `data/`, so `buildsheet` works straight away, without a
+key. The crawl skips anything already saved, so delete `data/` to start fresh.
 
-adidas.jp only serves connections from Japan:
-
-* **In Japan**, the crawler talks to adidas.jp directly. Nothing to set up.
-* **Elsewhere**, adidas.jp answers 403. Set a [Firecrawl](https://www.firecrawl.dev) key
-  and the crawler goes through a browser in Japan instead:
-  `export FIRECRAWL_API_KEY=fc-...`
-* With neither, it stops and tells you which one you need.
+**Why Firecrawl:** adidas.jp's bot protection (Akamai) refuses every automated client
+with a 403. That includes plain HTTP, Chrome-like HTTP clients, and headless or
+automated Chrome, even from a Japanese home connection (tested on 22 Dec 2026). Only a
+real browser gets in, so the crawler loads each page through Firecrawl, a browser on a
+Japanese IP.
 
 ## What's in the spreadsheet
 

@@ -2,23 +2,21 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
-	"adidascrawler/internal/direct"
+	"adidascrawler/internal/extract"
 	"adidascrawler/internal/site"
+	"adidascrawler/internal/store"
 )
 
-// The tests run the crawler against a fake adidas.jp that serves two real
-// products from data/ the way the live site does: server-rendered pages with
-// __NEXT_DATA__, the JSON calls a product page makes, and the size-chart page.
+// These tests run the whole crawl (listing -> products -> ratings -> size charts
+// -> data/) on two real products from data/. A fake fetcher hands back the pages
+// in the same shape Firecrawl returns them, so the crawl, the parser and the
+// store all run as they do live.
 
 var testIDs = []string{"JW0109", "KE1379"}
 
@@ -27,6 +25,7 @@ type saved struct {
 	Reviews                                        map[string]json.RawMessage
 	Ratings                                        map[string]json.RawMessage
 	Chart                                          map[string]any
+	model                                          string
 }
 
 func load(t *testing.T, id string) saved {
@@ -46,102 +45,89 @@ func load(t *testing.T, id string) saved {
 	read(filepath.Join("..", "..", "data", "ratings", id+".json"), &r)
 	s.Ratings = r.Ratings
 	read(filepath.Join("..", "..", "data", "sizecharts", id+".json"), &s.Chart)
+	var head struct {
+		Model string `json:"model_number"`
+	}
+	json.Unmarshal(s.Product, &head)
+	s.model = head.Model
 	return s
 }
 
-type mode int
+// fakeSite answers like Firecrawl does for adidas.jp.
+type fakeSite struct {
+	products   map[string]saved
+	incomplete bool // product pages come back without their JSON calls
+}
 
-const (
-	open         mode = iota
-	blockAll          // 403 for everything, as adidas.jp does outside Japan
-	challengeAPI      // pages load, JSON calls get Akamai's challenge
-)
+const base = "https://www.adidas.jp"
 
-func fakeSite(t *testing.T, m mode) *httptest.Server {
-	t.Helper()
-	products := map[string]saved{}
+func nextData(pageProps any) string {
+	b, _ := json.Marshal(map[string]any{"props": map[string]any{"pageProps": pageProps}})
+	return `<html><body><script id="__NEXT_DATA__" type="application/json">` + string(b) + `</script></body></html>`
+}
+
+func page(u, html string) *extract.Response {
+	return &extract.Response{RawHTML: html, Metadata: extract.Metadata{SourceURL: u, URL: u, StatusCode: 200}}
+}
+
+func pageURL(id string) string { return base + "/item/" + id + ".html" }
+
+func (f *fakeSite) pdp(id string) string {
+	s := f.products[id]
+	queries := []map[string]any{{"queryKey": []any{"/api/products/" + id}, "state": map[string]any{"data": s.Product}}}
+	for loc, data := range s.Ratings {
+		queries = append(queries, map[string]any{
+			"queryKey": []any{"/api/ratings", s.model, "includeLocales=" + loc + "&bazaarVoiceLocale=ja_JP"},
+			"state":    map[string]any{"data": data}})
+	}
+	return nextData(map[string]any{"dehydratedState": map[string]any{"queries": queries}})
+}
+
+func (f *fakeSite) Listing(start int) (*extract.Response, error) {
+	var items []map[string]string
 	for _, id := range testIDs {
-		products[id] = load(t, id)
+		items = append(items, map[string]string{"id": id, "url": pageURL(id)})
 	}
-	var srv *httptest.Server
-	nextData := func(pageProps any) string {
-		b, _ := json.Marshal(map[string]any{"props": map[string]any{"pageProps": pageProps}})
-		return `<html><body><script id="__NEXT_DATA__" type="application/json">` + string(b) + `</script></body></html>`
-	}
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := r.URL.Path
-		if m == blockAll {
-			http.Error(w, "Access Denied", http.StatusForbidden)
-			return
-		}
-		isAPI := strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/gw/")
-		if m == challengeAPI && isAPI {
-			w.WriteHeader(http.StatusTooManyRequests)
-			fmt.Fprint(w, `{"cpr_chlge":"true"}`)
-			return
-		}
-		html := func(s string) { w.Header().Set("Content-Type", "text/html; charset=utf-8"); fmt.Fprint(w, s) }
-		js := func(b []byte) { w.Header().Set("Content-Type", "application/json"); w.Write(b) }
-		switch {
-		case p == site.MenWearPath:
-			var items []map[string]string
-			for _, id := range testIDs {
-				items = append(items, map[string]string{"id": id, "url": srv.URL + "/item/" + id + ".html"})
-			}
-			html(nextData(map[string]any{"info": map[string]int{"count": len(items), "viewSize": 48}, "products": items}))
-		case strings.HasPrefix(p, "/item/"):
-			id := strings.TrimSuffix(strings.TrimPrefix(p, "/item/"), ".html")
-			s := products[id]
-			var head struct {
-				Model string `json:"model_number"`
-			}
-			json.Unmarshal(s.Product, &head)
-			queries := []map[string]any{{"queryKey": []any{"/api/products/" + id}, "state": map[string]any{"data": s.Product}}}
-			for loc, data := range s.Ratings {
-				queries = append(queries, map[string]any{
-					"queryKey": []any{"/api/ratings", head.Model, "includeLocales=" + loc + "&bazaarVoiceLocale=ja_JP"},
-					"state":    map[string]any{"data": data}})
-			}
-			html(nextData(map[string]any{"dehydratedState": map[string]any{"queries": queries}}))
-		case strings.HasPrefix(p, "/size-chart/"):
-			b, _ := json.Marshal(products[r.URL.Query().Get("productId")].Chart)
-			html(`<script data-mf-id="size-charts-microfrontend" data-mf-role="data" type="application/json">` + string(b) + `</script>`)
-		case strings.HasSuffix(p, "/availability"):
-			js(products[strings.Split(p, "/")[3]].Availability)
-		case strings.HasPrefix(p, "/gw/prd/details/"):
-			js(products[strings.Split(p, "/")[4]].Detail)
-		case strings.HasPrefix(p, "/gw/prd/recommendations/products/"):
-			js(products[strings.Split(p, "/")[5]].Recommendations)
-		case strings.HasPrefix(p, "/api/models/"):
-			for _, s := range products {
-				var head struct {
-					Model string `json:"model_number"`
-				}
-				json.Unmarshal(s.Product, &head)
-				if strings.Split(p, "/")[3] == head.Model {
-					js(s.Reviews[r.URL.Query().Get("includeLocales")])
-					return
-				}
-			}
-			http.NotFound(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(srv.Close)
-	return srv
+	u := site.ListingURL(base, start)
+	return page(u, nextData(map[string]any{"info": map[string]int{"count": len(items), "viewSize": 48}, "products": items})), nil
 }
 
-func client(srv *httptest.Server) *direct.Client {
-	c := direct.New()
-	c.Base = srv.URL
-	return c
+func (f *fakeSite) Product(u, id string) (*extract.Response, error) {
+	s := f.products[id]
+	resp := &extract.Response{Metadata: extract.Metadata{SourceURL: u, URL: u, StatusCode: 200}}
+	add := func(u, ctype string, body []byte) {
+		resp.Network = append(resp.Network, extract.NetworkEntry{URL: u, Status: 200, ContentType: ctype, Body: string(body)})
+	}
+	add(u, "text/html", []byte(f.pdp(id)))
+	if f.incomplete {
+		return resp, nil
+	}
+	reviews := base + "/api/models/" + s.model + "/reviews?limit=7&offset=0&sort=newest&ratings=&includeLocales="
+	add(base+"/api/products/"+id+"/availability", "application/json", s.Availability)
+	add(base+"/gw/prd/details/"+id+"/detail", "application/json", s.Detail)
+	for loc, body := range s.Reviews {
+		add(reviews+loc+"&bazaarVoiceLocale=ja_JP", "application/json", body)
+	}
+	add(base+"/gw/prd/recommendations/products/"+id+"/ctl,ymal", "application/json", s.Recommendations)
+	return resp, nil
 }
 
-// inTempDir runs the crawl in an empty folder (the store writes to ./data).
-func inTempDir(t *testing.T) {
-	t.Helper()
-	t.Chdir(t.TempDir())
+func (f *fakeSite) Document(u string) (*extract.Response, error) {
+	return page(u, f.pdp(extract.ProductIDFromURL(u))), nil
+}
+
+func (f *fakeSite) SizeChart(chartID, id string) (*extract.Response, error) {
+	b, _ := json.Marshal(f.products[id].Chart)
+	html := `<script data-mf-id="size-charts-microfrontend" data-mf-role="data" type="application/json">` + string(b) + `</script>`
+	return page(site.SizeChartURL(base, chartID, id), html), nil
+}
+
+func newFake(t *testing.T) *fakeSite {
+	f := &fakeSite{products: map[string]saved{}}
+	for _, id := range testIDs {
+		f.products[id] = load(t, id) // reads ../../data, so before moving to a temp dir
+	}
+	return f
 }
 
 func sameJSON(a, b any) bool {
@@ -154,26 +140,22 @@ func sameJSON(a, b any) bool {
 	return reflect.DeepEqual(norm(a), norm(b))
 }
 
-func TestDirectCrawlSavesSameData(t *testing.T) {
-	want := map[string]saved{}
-	for _, id := range testIDs {
-		want[id] = load(t, id)
-	}
-	srv := fakeSite(t, open)
-	inTempDir(t)
+func TestCrawlSavesSameData(t *testing.T) {
+	f := newFake(t)
+	t.Chdir(t.TempDir()) // the store writes to ./data
 
-	failed, err := run(client(srv), 2, 2)
+	failed, err := run(f, 2, 2)
 	if err != nil || failed != 0 {
 		t.Fatalf("run: failed=%d err=%v", failed, err)
 	}
 	for _, id := range testIDs {
-		got := saved{}
+		var got saved
 		raw, err := os.ReadFile(filepath.Join("data", "products", id+".json"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		json.Unmarshal(raw, &got)
-		w := want[id]
+		w := f.products[id]
 		for name, pair := range map[string][2]any{
 			"product":         {got.Product, w.Product},
 			"availability":    {got.Availability, w.Availability},
@@ -203,34 +185,22 @@ func TestDirectCrawlSavesSameData(t *testing.T) {
 	}
 }
 
-func TestBlockedConnectionStops(t *testing.T) {
-	for _, m := range []mode{blockAll, challengeAPI} {
-		t.Run(fmt.Sprint(m), func(t *testing.T) {
-			srv := fakeSite(t, m) // reads ../../data, so before moving to the temp dir
-			inTempDir(t)
-			_, err := run(client(srv), 2, 2)
-			if !errors.Is(err, direct.ErrBlocked) {
-				t.Errorf("want ErrBlocked, got %v", err)
-			}
-		})
-	}
-}
+func TestIncompletePageIsNotSaved(t *testing.T) {
+	f := newFake(t)
+	f.incomplete = true
+	t.Chdir(t.TempDir())
 
-func TestAutoSwitchesWhenBlocked(t *testing.T) {
-	blocked, working := fakeSite(t, blockAll), fakeSite(t, open)
-	inTempDir(t)
-	// the backup stands in for Firecrawl: any fetcher that gets through
-	f := &fallback{primary: client(blocked), backup: client(working)}
 	failed, err := run(f, 2, 2)
-	if err != nil || failed != 0 {
-		t.Fatalf("run: failed=%d err=%v", failed, err)
-	}
-	if !f.blocked {
-		t.Error("fallback did not record the block")
+	if err != nil || failed != 2 {
+		t.Fatalf("want 2 failures, got failed=%d err=%v", failed, err)
 	}
 	for _, id := range testIDs {
-		if _, err := os.Stat(filepath.Join("data", "products", id+".json")); err != nil {
-			t.Errorf("%s not saved after switching", id)
+		if store.Exists(store.ProductPath(id)) {
+			t.Errorf("%s: incomplete page was saved", id)
 		}
+	}
+	log, _ := os.ReadFile(store.Failed)
+	if !strings.Contains(string(log), "incomplete capture") {
+		t.Errorf("failure log does not say why: %s", log)
 	}
 }

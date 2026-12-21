@@ -1,22 +1,21 @@
 // crawl: adidas.jp men's wear listing -> product pages -> size charts -> data/.
 //
+//	export FIRECRAWL_API_KEY=fc-...
 //	go run ./cmd/crawl               # 260 products, saved under data/
 //	go run ./cmd/buildsheet          # data/ -> output/adidas_mens_products.xlsx
 //
-// It fetches adidas.jp directly. adidas.jp only serves Japanese connections; if
-// it blocks yours and FIRECRAWL_API_KEY is set, the crawl continues through
-// Firecrawl (a browser on a Japanese IP). Re-running skips what is already saved.
+// adidas.jp blocks automated clients (Akamai bot protection), from Japan too, so
+// pages are loaded through Firecrawl: a real browser on a Japanese IP. Re-running
+// skips what is already saved.
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"sync"
 
-	"adidascrawler/internal/direct"
 	"adidascrawler/internal/extract"
 	"adidascrawler/internal/firecrawl"
 	"adidascrawler/internal/site"
@@ -31,24 +30,29 @@ type Fetcher interface {
 	SizeChart(chartID, id string) (*extract.Response, error)
 }
 
-const blockedHelp = `adidas.jp blocked this connection (it only serves visitors in Japan).
-Run the crawler from a Japanese network, or set FIRECRAWL_API_KEY to go through Firecrawl:
-  export FIRECRAWL_API_KEY=fc-...   (https://www.firecrawl.dev/app/api-keys)`
+const keyHelp = `FIRECRAWL_API_KEY is not set.
+
+adidas.jp blocks automated clients: plain HTTP, headless and automated Chrome all
+get a 403 from its bot protection, even from a Japanese home connection. The
+crawler therefore loads pages through Firecrawl, a real browser on a Japanese IP.
+
+Get a key at https://www.firecrawl.dev/app/api-keys, then:
+  export FIRECRAWL_API_KEY=fc-...
+
+The data from the last crawl is already in data/, so go run ./cmd/buildsheet works
+without a key.`
 
 func main() {
 	limit := flag.Int("limit", 260, "products to crawl (the test asks for 200-300)")
 	workers := flag.Int("workers", 4, "parallel requests")
-	via := flag.String("via", "auto", "auto (direct, Firecrawl if blocked), direct, or firecrawl")
 	flag.Parse()
 
-	f, err := pick(*via)
+	fc, err := firecrawl.New()
 	if err != nil {
-		log.Fatal(err)
+		fmt.Fprintln(os.Stderr, keyHelp)
+		os.Exit(2)
 	}
-	failed, err := run(f, *limit, *workers)
-	if errors.Is(err, direct.ErrBlocked) {
-		log.Fatalf("%v\n\n%s", err, blockedHelp)
-	}
+	failed, err := run(fc, *limit, *workers)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -58,63 +62,7 @@ func main() {
 	}
 }
 
-func pick(via string) (Fetcher, error) {
-	fc, fcErr := firecrawl.New()
-	switch via {
-	case "direct":
-		return direct.New(), nil
-	case "firecrawl":
-		return fc, fcErr
-	case "auto":
-		if fcErr != nil {
-			return direct.New(), nil
-		}
-		return &fallback{primary: direct.New(), backup: fc}, nil
-	}
-	return nil, fmt.Errorf("-via must be auto, direct or firecrawl, not %q", via)
-}
-
-// fallback uses the direct client until adidas.jp blocks it, then Firecrawl.
-type fallback struct {
-	primary, backup Fetcher
-	mu              sync.Mutex
-	blocked         bool
-}
-
-func (f *fallback) do(call func(Fetcher) (*extract.Response, error)) (*extract.Response, error) {
-	f.mu.Lock()
-	blocked := f.blocked
-	f.mu.Unlock()
-	if !blocked {
-		resp, err := call(f.primary)
-		if !errors.Is(err, direct.ErrBlocked) {
-			return resp, err
-		}
-		f.mu.Lock()
-		if !f.blocked {
-			log.Printf("%v -> switching to Firecrawl", err)
-			f.blocked = true
-		}
-		f.mu.Unlock()
-	}
-	return call(f.backup)
-}
-
-func (f *fallback) Listing(start int) (*extract.Response, error) {
-	return f.do(func(x Fetcher) (*extract.Response, error) { return x.Listing(start) })
-}
-func (f *fallback) Product(u, id string) (*extract.Response, error) {
-	return f.do(func(x Fetcher) (*extract.Response, error) { return x.Product(u, id) })
-}
-func (f *fallback) Document(u string) (*extract.Response, error) {
-	return f.do(func(x Fetcher) (*extract.Response, error) { return x.Document(u) })
-}
-func (f *fallback) SizeChart(c, id string) (*extract.Response, error) {
-	return f.do(func(x Fetcher) (*extract.Response, error) { return x.SizeChart(c, id) })
-}
-
-// run crawls the listing, then each product. It stops early if adidas.jp
-// blocks the connection, since every other request would fail the same way.
+// run crawls the listing, then each product with a pool of workers.
 func run(f Fetcher, limit, workers int) (failed int, err error) {
 	items, err := crawlListing(f, limit)
 	if err != nil {
@@ -125,7 +73,6 @@ func run(f Fetcher, limit, workers int) (failed int, err error) {
 	jobs := make(chan extract.ListingItem)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	var blocked error
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
@@ -133,14 +80,11 @@ func run(f Fetcher, limit, workers int) (failed int, err error) {
 			for it := range jobs {
 				err := crawlProduct(f, it)
 				mu.Lock()
-				switch {
-				case errors.Is(err, direct.ErrBlocked):
-					blocked = err
-				case err != nil:
+				if err != nil {
 					store.LogFailure(it.URL, err.Error())
 					failed++
 					log.Printf("FAIL %s: %v", it.ID, err)
-				default:
+				} else {
 					log.Printf("ok   %s", it.ID)
 				}
 				mu.Unlock()
@@ -148,17 +92,11 @@ func run(f Fetcher, limit, workers int) (failed int, err error) {
 		}()
 	}
 	for _, it := range items {
-		mu.Lock()
-		stop := blocked != nil
-		mu.Unlock()
-		if stop {
-			break
-		}
 		jobs <- it
 	}
 	close(jobs)
 	wg.Wait()
-	return failed, blocked
+	return failed, nil
 }
 
 func crawlListing(f Fetcher, limit int) ([]extract.ListingItem, error) {
@@ -189,9 +127,6 @@ func crawlProduct(f Fetcher, it extract.ListingItem) error {
 		var last error
 		for attempt := 0; attempt < 3; attempt++ {
 			resp, err := f.Product(it.URL, it.ID)
-			if errors.Is(err, direct.ErrBlocked) {
-				return err
-			}
 			if err == nil {
 				_, err = store.SaveProduct(resp, it.ID)
 			}
