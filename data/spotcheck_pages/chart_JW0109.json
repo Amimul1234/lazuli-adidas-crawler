@@ -1,0 +1,8 @@
+{
+  "markdown": "## 実寸サイズ\n\n|  | J/3XS | J/2XS | J/XS | J/S | J/M | J/L | J/XL | J/2XL | J/3XL | J/4XL | J/5XL |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 胸囲 | 85cm | 89cm | 93cm | 95cm | 101cm | 104cm | 110cm | 116cm | 123cm | 130cm | 138cm |\n| うしろ着丈 | 62cm | 62cm | 63cm | 65cm | 67cm | 68cm | 69cm | 71cm | 72cm | 74cm | 76cm |\n| 袖丈 | 61cm | 61cm | 61cm | 63cm | 65cm | 65cm | 65cm | 65cm | 65cm | 65cm | 65cm |\n| 袖口幅 | 19cm | 19cm | 19cm | 20cm | 20cm | 20cm | 20cm | 20cm | 21cm | 21cm | 21cm |\n",
+  "metadata": {
+    "sourceURL": "https://www.adidas.jp/size-chart/size-chart-size-m_tops?locale=ja_JP&productId=JW0109",
+    "scrapeId": "01a29a2b-d890-70b6-bb3e-3eb0786460d1",
+    "note": "Firecrawl markdown of the live chart page (stealth, JP, maxAge 0), trimmed by hand to the 実寸サイズ table"
+  }
+}

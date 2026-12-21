@@ -1,0 +1,8 @@
+{
+  "markdown": "## 実寸サイズ\n\n|  | J/XS | J/S | J/M | J/L | J/XL | J/2XL | J/3XL |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ウエスト | 64cm | 67cm | 72cm | 74cm | 79cm | 86cm | 93cm |\n| 股下 | 20cm | 20cm | 20cm | 20cm | 20cm | 20cm | 20cm |\n| 股上 | 30cm | 30cm | 31cm | 31cm | 31cm | 32cm | 33cm |\n| ヒップ | 96cm | 99cm | 104cm | 106cm | 111cm | 117cm | 124cm |\n| 裾回り | 56cm | 57cm | 60cm | 62cm | 64cm | 67cm | 71cm |\n",
+  "metadata": {
+    "sourceURL": "https://www.adidas.jp/size-chart/size-chart-size-m_bottoms?locale=ja_JP&productId=KE1379",
+    "scrapeId": "01a29a2b-deca-737d-b797-8536b68ea0d1",
+    "note": "Firecrawl markdown of the live chart page (stealth, JP, maxAge 0), trimmed by hand to the 実寸サイズ table"
+  }
+}

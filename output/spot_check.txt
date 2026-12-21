@@ -1,0 +1,110 @@
+Spot check: spreadsheet vs live pages fetched separately on 22 Dec 2026 (rendered markdown + the page's JSON-LD).
+Command: go run ./cmd/spotcheck data/spotcheck_pages/*.json
+
+ok   JW0109  size chart cells on live chart page 44 cells, missing []
+ok   KE1379  size chart cells on live chart page 35 cells, missing []
+ok   JW0109  product in spreadsheet             
+ok   JW0109  name on live page                  アディカラー ベッケンバウアー ワッフルトラックトップ（ジェンダーニュートラル）
+ok   JW0109  price on live page                 ¥16,500
+ok   JW0109  description text on live page      50年以上にわたりスポーツとファッションのアイコンとして君臨してきたこのトラック…
+ok   JW0109  description item on live page      スリムフィット
+ok   JW0109  description item on live page      ダブルフルジップ / スタンドカラー
+ok   JW0109  description item on live page      ポリエステル65% / 綿35%
+ok   JW0109  description item on live page      サイドジップポケット
+ok   JW0109  description item on live page      リブ仕上げの袖口と裾
+ok   JW0109  description item on live page      リサイクル・再生可能素材を70%以上使用
+ok   JW0109  breadcrumb item on live page       オリジナルス
+ok   JW0109  breadcrumb item on live page       ウェア・服
+ok   JW0109  review count = page JSON-LD        sheet 25, page 25
+ok   JW0109  rating = page JSON-LD              sheet 4.9, page 4.9
+ok   JW0109  coordinated item + price on page   JI0079 ¥13,750
+ok   JW0109  coordinated item + price on page   KE3538 ¥5,500
+ok   JW0109  coordinated item + price on page   KD3747 ¥11,000
+ok   JW0109  coordinated item + price on page   FM0643 ¥1,320
+ok   KE1379  product in spreadsheet             
+ok   KE1379  name on live page                  ファイアーバード ショーツ
+ok   KE1379  price on live page                 ¥7,150
+ok   KE1379  description text on live page      アイコニックなスタイルと汎用性の高い快適さを追求して仕立てられたファイアーバード…
+ok   KE1379  description item on live page      レギュラーフィット
+ok   KE1379  description item on live page      ドローコード
+ok   KE1379  description item on live page      ポリエステル100%
+ok   KE1379  description item on live page      ニットファブリック
+ok   KE1379  breadcrumb item on live page       メンズ
+ok   KE1379  breadcrumb item on live page       ウェア・服
+ok   KE1379  review count = page JSON-LD        sheet 143, page 143
+ok   KE1379  rating = page JSON-LD              sheet 4.8, page 4.8
+ok   KE1379  coordinated item + price on page   JI2060 ¥16,500
+ok   KE1379  coordinated item + price on page   KD4096 ¥5,005
+ok   KE1379  coordinated item + price on page   KE1362 ¥19,360
+ok   KE1379  coordinated item + price on page   JY6286 ¥3,080
+ok   KE3526  product in spreadsheet             
+ok   KE3526  name on live page                  ベッケンバウアー トラックトップ（ジャージ）
+ok   KE3526  price on live page                 ¥13,200
+ok   KE3526  description text on live page      アディカラー スポーツ コレクションのベッケンバウアー トラックトップ。アディダ…
+ok   KE3526  description item on live page      スリムフィット
+ok   KE3526  description item on live page      スタンドカラー、ジップクロージャー
+ok   KE3526  description item on live page      本体：綿52% / ポリエステル48%
+ok   KE3526  description item on live page      スタンドカラー
+ok   KE3526  breadcrumb item on live page       オリジナルス
+ok   KE3526  breadcrumb item on live page       ウェア・服
+ok   KE3526  review count = page JSON-LD        sheet 331, page 331
+ok   KE3526  rating = page JSON-LD              sheet 4.95, page 4.95
+ok   KE3526  coordinated item + price on page   KE3529 ¥8,470
+ok   KE3526  coordinated item + price on page   JI0079 ¥13,750
+ok   KE3526  coordinated item + price on page   KD4096 ¥5,005
+ok   KE3526  coordinated item + price on page   JV7402 ¥2,200
+ok   KV9726  product in spreadsheet             
+ok   KV9726  name on live page                  レアル・マドリード 26/27 ティロ コンペティション トレーニング トラックトップ
+ok   KV9726  price on live page                 ¥8,800
+ok   KV9726  description text on live page      レアル・マドリード 26/27 ティロ コンペティション トレーニング トラック…
+ok   KV9726  description item on live page      スリムフィット
+ok   KV9726  description item on live page      フルジップ
+ok   KV9726  description item on live page      ポリエステル100%
+ok   KV9726  description item on live page      インターロック生地
+ok   KV9726  description item on live page      ウエスト丈
+ok   KV9726  description item on live page      FORMOTIONテクノロジー
+ok   KV9726  description item on live page      熱転写加工のパフォーマンスロゴ
+ok   KV9726  description item on live page      クラブエンブレム
+ok   KV9726  description item on live page      スリーストライプス
+ok   KV9726  breadcrumb item on live page       メンズ
+ok   KV9726  breadcrumb item on live page       ウェア・服
+ok   KV9726  review count = page JSON-LD        sheet 0, page 0
+ok   KV9726  coordinated item + price on page   KG2976 ¥12,100
+ok   KV9726  coordinated item + price on page   JZ9152 ¥5,720
+ok   KV9726  coordinated item + price on page   KB9778 ¥2,530
+ok   KV9726  coordinated item + price on page   KK1038 ¥20,240
+ok   KV9731  product in spreadsheet             
+ok   KV9731  name on live page                  レアル・マドリード 26/27 ティロ コンペティション トレーニングジャージ
+ok   KV9731  price on live page                 ¥8,800
+ok   KV9731  description text on live page      真剣なサッカーセッションのために作られたレアル・マドリード 26/27 ティロ …
+ok   KV9731  description item on live page      スリムフィット
+ok   KV9731  description item on live page      クルーネック
+ok   KV9731  description item on live page      ポリエステル100%
+ok   KV9731  description item on live page      インターロック生地
+ok   KV9731  description item on live page      クライマクールテクノロジー
+ok   KV9731  description item on live page      スリーストライプス
+ok   KV9731  description item on live page      熱転写パフォーマンスロゴ
+ok   KV9731  description item on live page      熱転写クラブエンブレム
+ok   KV9731  breadcrumb item on live page       メンズ
+ok   KV9731  breadcrumb item on live page       ウェア・服
+ok   KV9731  review count = page JSON-LD        sheet 0, page 0
+ok   KV9731  coordinated item + price on page   KG2987 ¥13,200
+ok   KV9731  coordinated item + price on page   KV9713 ¥8,800
+ok   KV9731  coordinated item + price on page   JS0375 ¥22,330
+ok   KV9731  coordinated item + price on page   KB9778 ¥2,530
+ok   LC8073  product in spreadsheet             
+ok   LC8073  name on live page                  ファイヤーバード ベロア トラックトップ
+ok   LC8073  price on live page                 ¥14,300
+ok   LC8073  description text on live page      アディダスの伝統を現代的な視点で表現し、ルーズフィットとリラックスしたシルエット…
+ok   LC8073  description item on live page      ルーズフィット
+ok   LC8073  description item on live page      ポリエステル94%（ポリウレタン100%） / ポリウレタン6%
+ok   LC8073  description item on live page      ベルベット
+ok   LC8073  breadcrumb item on live page       オリジナルス
+ok   LC8073  breadcrumb item on live page       ウェア・服
+ok   LC8073  review count = page JSON-LD        sheet 1, page 1
+ok   LC8073  rating = page JSON-LD              sheet 5, page 5
+ok   LC8073  coordinated item + price on page   KK1153 ¥15,950
+ok   LC8073  coordinated item + price on page   LC8087 ¥12,100
+ok   LC8073  coordinated item + price on page   KT5055 ¥4,400
+ok   LC8073  coordinated item + price on page   KS4816 ¥2,750
+106 checks passed, 0 failed
