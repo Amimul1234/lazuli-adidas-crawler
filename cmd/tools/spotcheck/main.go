@@ -5,7 +5,7 @@
 // (…/size-chart/<chart>?productId=<ID>). The rendered text is a different path
 // from the JSON the crawler reads, so agreement is real cross-evidence.
 //
-//	go run ./cmd/spotcheck page1.json page2.json ...   (exit 1 on any mismatch)
+//	go run ./cmd/tools/spotcheck page1.json page2.json ...   (exit 1 on any mismatch)
 package main
 
 import (

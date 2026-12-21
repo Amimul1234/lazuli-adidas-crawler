@@ -1,5 +1,5 @@
 Spot check: spreadsheet vs live pages fetched separately on 22 Dec 2026 (rendered markdown + the page's JSON-LD).
-Command: go run ./cmd/spotcheck data/spotcheck_pages/*.json
+Command: go run ./cmd/tools/spotcheck data/spotcheck_pages/*.json
 
 ok   JW0109  size chart cells on live chart page 44 cells, missing []
 ok   KE1379  size chart cells on live chart page 35 cells, missing []

@@ -23,7 +23,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"adidascrawler/internal/firecrawl"
+	"adidascrawler/internal/site"
 	"adidascrawler/internal/store"
 )
 
@@ -273,7 +273,7 @@ func absURL(u string) string {
 	if strings.HasPrefix(u, "//") {
 		u = "https:" + u
 	} else if strings.HasPrefix(u, "/") {
-		u = firecrawl.Base + u
+		u = site.Base + u
 	}
 	return unq(u)
 }
@@ -446,7 +446,7 @@ func main() {
 		var snap ratingsSnapshot
 		raw, err := os.ReadFile(store.RatingsPath(pid))
 		if err != nil {
-			log.Fatalf("%s: no ratings snapshot (%v); fetch it with go run ./cmd/pending -ratings", pid, err)
+			log.Fatalf("%s: no ratings snapshot (%v); run go run ./cmd/crawl again", pid, err)
 		}
 		if err := json.Unmarshal(raw, &snap); err != nil {
 			log.Fatalf("ratings %s: %v", pid, err)
@@ -642,7 +642,7 @@ func main() {
 	about := [][]any{
 		{"adidas Japan – men's wear product details (crawl)"},
 		{},
-		{"Source", firecrawl.Base + firecrawl.MenWearPath + "  (men's section › wear; shop.adidas.jp now redirects to www.adidas.jp)"},
+		{"Source", site.Base + site.MenWearPath + "  (men's section › wear; shop.adidas.jp now redirects to www.adidas.jp)"},
 		{"Sheet built (UTC)", time.Now().UTC().Format("2006-01-02 15:04")},
 		{"Products", len(bundles)},
 		{"Products with a garment size chart (実寸サイズ)", charted},

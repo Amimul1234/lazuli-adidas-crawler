@@ -1,8 +1,8 @@
 // ingest: store Firecrawl scrape responses that were fetched outside cmd/crawl
 // (same parsing code path).
 //
-//	go run ./cmd/ingest [-delete] resp1.json resp2.json ...   # one scrape response per file
-//	curl -s "$EXPORT_URL" | go run ./cmd/ingest -stdin         # Firecrawl job export (JSONL)
+//	go run ./cmd/tools/ingest [-delete] resp1.json resp2.json ...   # one scrape response per file
+//	curl -s "$EXPORT_URL" | go run ./cmd/tools/ingest -stdin         # Firecrawl job export (JSONL)
 //
 // A file may hold the scrape "data" object itself or any JSON wrapping it.
 package main

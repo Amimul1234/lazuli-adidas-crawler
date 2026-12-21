@@ -1,8 +1,8 @@
 // pending: list what is still to fetch, with the exact Firecrawl request bodies.
 //
-//	go run ./cmd/pending -limit 260            # product pages not yet saved
-//	go run ./cmd/pending -limit 260 -charts    # size charts not yet saved
-//	go run ./cmd/pending -limit 260 -ratings   # rating snapshots not yet saved
+//	go run ./cmd/tools/pending -limit 260            # product pages not yet saved
+//	go run ./cmd/tools/pending -limit 260 -charts    # size charts not yet saved
+//	go run ./cmd/tools/pending -limit 260 -ratings   # rating snapshots not yet saved
 package main
 
 import (
@@ -13,6 +13,7 @@ import (
 	"os"
 
 	"adidascrawler/internal/firecrawl"
+	"adidascrawler/internal/site"
 	"adidascrawler/internal/store"
 )
 
@@ -43,7 +44,7 @@ func main() {
 		if !store.Exists(store.ProductPath(it.ID)) || store.Exists(store.SizeChartPath(it.ID)) {
 			continue
 		}
-		if c, err := store.SizeChartID(it.ID); err == nil && c != firecrawl.NoChart {
+		if c, err := store.SizeChartID(it.ID); err == nil && c != site.NoChart {
 			out = append(out, firecrawl.SizeChartParams(c, it.ID))
 		}
 	}

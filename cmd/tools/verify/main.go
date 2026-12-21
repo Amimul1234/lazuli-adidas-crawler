@@ -1,6 +1,6 @@
 // verify: consistency checks on the crawled data and on the built spreadsheet.
 //
-//	go run ./cmd/verify      (exit code 1 if any hard check fails)
+//	go run ./cmd/tools/verify      (exit code 1 if any hard check fails)
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"adidascrawler/internal/firecrawl"
+	"adidascrawler/internal/site"
 	"adidascrawler/internal/store"
 )
 
@@ -153,9 +153,9 @@ func main() {
 		}
 		cid := p.AttributeList.SizeChartID
 		if cid == "" {
-			cid = firecrawl.NoChart
+			cid = site.NoChart
 		}
-		if cid != firecrawl.NoChart {
+		if cid != site.NoChart {
 			needChart++
 			raw, err := os.ReadFile(store.SizeChartPath(pid))
 			check(err == nil, true, "%s: size chart %s not fetched", pid, cid)

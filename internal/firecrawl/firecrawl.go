@@ -1,18 +1,10 @@
-// Package firecrawl is the fetching layer: Firecrawl /v2/scrape with browser
-// network capture.
+// Package firecrawl fetches adidas.jp through Firecrawl (https://firecrawl.dev):
+// a real browser on a Japanese IP. Use it when your own connection is outside
+// Japan, where adidas.jp answers 403.
 //
-// Why Firecrawl: shop.adidas.jp now 301-redirects to www.adidas.jp, which sits
-// behind Akamai and answers HTTP 403 to non-Japanese IPs (checked from a home
-// connection in Bangladesh, a VPS in India, curl, a Chrome-TLS-impersonating
-// client, a headless browser and a real desktop Chrome). Calling the site's JSON
-// APIs directly (/api/products/..., /api/models/.../reviews, /size-chart/api/...)
-// returns an Akamai challenge ({"cpr_chlge":"true"}, HTTP 429) even through a
-// proxy.
-//
-// What works: loading the real page in a browser on a Japanese stealth IP. The
-// page's own JavaScript then calls those JSON APIs with valid Akamai cookies, and
-// Firecrawl's "network" format returns the responses. So data is read from the
-// same JSON the site uses to draw the page, never from rendered markup.
+// For a product page it records the JSON calls the page makes (stock, details,
+// reviews, coordinated items) with the "network" format, so the data comes from
+// the same JSON the site uses to draw the page.
 package firecrawl
 
 import (
@@ -22,21 +14,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
 
 	"adidascrawler/internal/extract"
+	"adidascrawler/internal/site"
 )
 
-const (
-	API         = "https://api.firecrawl.dev/v2/scrape"
-	Base        = "https://www.adidas.jp"
-	MenWearPath = "/メンズ-ウェア・服" // men's section › wear (the products that have size charts)
-	NoChart     = "size-chart-NA"
-	PageSize    = 48 // products per listing page on adidas.jp
-)
+const API = "https://api.firecrawl.dev/v2/scrape"
 
 // Params is the JSON body of one /v2/scrape request.
 type Params map[string]any
@@ -48,19 +34,12 @@ func common(p Params) Params {
 	return p
 }
 
-// esc percent-encodes a path the way the site's own links are written.
-func esc(p string) string { return (&url.URL{Path: p}).EscapedPath() }
-
 func ListingParams(start int) Params {
-	u := Base + esc(MenWearPath)
-	if start > 0 {
-		u += fmt.Sprintf("?start=%d", start)
-	}
 	return common(Params{
-		"url":     u,
+		"url":     site.ListingURL(site.Base, start),
 		"formats": []string{"network"},
 		// only the HTML document; the product cards are in its __NEXT_DATA__
-		"networkOptions": map[string]any{"urls": []string{"*://www.adidas.jp" + esc("/メンズ-") + "*"}},
+		"networkOptions": map[string]any{"urls": []string{site.ListingGlob()}},
 	})
 }
 
@@ -89,7 +68,7 @@ func DocumentParams(productURL string) Params {
 // server-renders the chart JSON for one product.
 func SizeChartParams(chartID, id string) Params {
 	return common(Params{
-		"url":     fmt.Sprintf("%s/size-chart/%s?locale=ja_JP&productId=%s", Base, chartID, id),
+		"url":     site.SizeChartURL(site.Base, chartID, id),
 		"formats": []string{"rawHtml"},
 	})
 }
@@ -102,7 +81,7 @@ type Client struct {
 func New() (*Client, error) {
 	key := os.Getenv("FIRECRAWL_API_KEY")
 	if key == "" {
-		return nil, errors.New("set FIRECRAWL_API_KEY (https://www.firecrawl.dev/app/api-keys)")
+		return nil, errors.New("FIRECRAWL_API_KEY is not set")
 	}
 	return &Client{key: key, http: &http.Client{Timeout: 150 * time.Second}}, nil
 }
@@ -150,4 +129,17 @@ func (c *Client) try(body []byte) (*extract.Response, error) {
 		return nil, fmt.Errorf("firecrawl error: %s", out.Error)
 	}
 	return out.Data, nil
+}
+
+// The four page kinds the crawler needs (same methods as direct.Client).
+
+func (c *Client) Listing(start int) (*extract.Response, error) { return c.Scrape(ListingParams(start)) }
+func (c *Client) Product(pageURL, id string) (*extract.Response, error) {
+	return c.Scrape(ProductParams(pageURL, id))
+}
+func (c *Client) Document(pageURL string) (*extract.Response, error) {
+	return c.Scrape(DocumentParams(pageURL))
+}
+func (c *Client) SizeChart(chartID, id string) (*extract.Response, error) {
+	return c.Scrape(SizeChartParams(chartID, id))
 }
